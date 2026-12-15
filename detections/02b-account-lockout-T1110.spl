@@ -1,0 +1,7 @@
+``` Bonus detection: Account locked out (MITRE ATT&CK T1110 - Brute Force)
+    Event 4740 = Windows locked an account after too many wrong passwords.
+    One lockout alone can be a user who forgot their password; many, or a lockout
+    right after a burst of 4625 failures, points to password guessing. ```
+index=windows EventCode=4740
+| eval locked_user=mvindex(Account_Name, 1)
+| table _time, host, locked_user, Caller_Computer_Name

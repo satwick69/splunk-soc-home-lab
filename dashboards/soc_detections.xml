@@ -1,0 +1,176 @@
+<form version="1.1" theme="dark">
+  <label>SOC Lab - Detections (MITRE ATT&amp;CK)</label>
+  <description>Windows 10 victim (WIN10-VICTIM) monitored with Sysmon + Splunk Universal Forwarder. Each panel is one detection mapped to MITRE ATT&amp;CK.</description>
+  <fieldset submitButton="false">
+    <input type="time" token="tr">
+      <label>Time range</label>
+      <default>
+        <earliest>-24h@h</earliest>
+        <latest>now</latest>
+      </default>
+    </input>
+  </fieldset>
+
+  <row>
+    <panel>
+      <title>T1110 Brute force: failed logons (4625)</title>
+      <single>
+        <search>
+          <query>index=windows EventCode=4625 | stats count</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xf8be34","0xdc4e41"]</option>
+        <option name="rangeValues">[0,10]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <title>T1110 Account lockouts (4740)</title>
+      <single>
+        <search>
+          <query>index=windows EventCode=4740 | stats count</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <title>T1136/T1098 New users made admin</title>
+      <single>
+        <search>
+          <query>index=windows (EventCode=4720 OR (EventCode=4732 Group_Name=Administrators)) | eval actor=mvindex(Account_Name,0), member_sid=mvindex(Security_ID,1) | stats dc(EventCode) AS steps values(actor) AS done_by BY host, member_sid | where steps=2 AND NOT match(done_by, "\$$") | stats count</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <title>T1059.001/T1027 Encoded PowerShell</title>
+      <single>
+        <search>
+          <query>index=windows source="*Sysmon*" EventCode=1 Image="*powershell.exe" | regex CommandLine="(?i)\s-e(nc|ncodedcommand|c)?\s" | stats count</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <title>T1046 Port scan sources</title>
+      <single>
+        <search>
+          <query>index=windows (EventCode=5152 OR EventCode=5157) Direction=Inbound | bin _time span=5m | stats dc(Destination_Port) AS unique_ports BY _time, Source_Address | where unique_ports &gt;= 50 | stats dc(Source_Address)</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Alerts fired (soc_alerter.py, every 5 minutes)</title>
+      <table>
+        <search>
+          <query>index=alerts sourcetype=soc:alert | eval host=coalesce('details.host', "-") | table _time severity rule mitre host | sort - _time</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <format type="color" field="severity">
+          <colorPalette type="map">{"high":#DC4E41,"medium":#F8BE34,"low":#53A051}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>T1110 Brute force: 5+ failed logons per account and source</title>
+      <table>
+        <search>
+          <query>index=windows EventCode=4625 | eval target_user=mvindex(Account_Name,1) | stats count AS failures min(_time) AS first_seen max(_time) AS last_seen BY host, target_user, Source_Network_Address | where failures &gt;= 5 | convert ctime(first_seen) ctime(last_seen) | sort - failures</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+    <panel>
+      <title>T1110 Brute force followed by a successful logon (same 5 min)</title>
+      <table>
+        <search>
+          <query>index=windows (EventCode=4625 OR EventCode=4624) | eval user=mvindex(Account_Name,1) | bin _time span=5m | stats count(eval(EventCode=4625)) AS failures count(eval(EventCode=4624)) AS successes BY _time, host, user | where failures&gt;=5 AND successes&gt;=1</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>T1136/T1098 Account created and added to Administrators</title>
+      <table>
+        <search>
+          <query>index=windows (EventCode=4720 OR (EventCode=4732 Group_Name=Administrators)) | eval actor=mvindex(Account_Name,0), member_sid=mvindex(Security_ID,1), new_user=if(EventCode=4720, mvindex(Account_Name,1), null()) | stats min(_time) AS first_seen max(_time) AS last_seen values(new_user) AS new_user values(actor) AS done_by dc(EventCode) AS steps BY host, member_sid | where steps=2 AND NOT match(done_by, "\$$") | convert ctime(first_seen) ctime(last_seen) | fields host new_user done_by first_seen last_seen</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+    <panel>
+      <title>T1046 Port scan: unique ports per source (5 min)</title>
+      <table>
+        <search>
+          <query>index=windows (EventCode=5152 OR EventCode=5157) Direction=Inbound | bin _time span=5m | stats count AS packets dc(Destination_Port) AS unique_ports values(Destination_Address) AS target BY _time, host, Source_Address | where unique_ports &gt;= 50 | sort - unique_ports</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>T1059.001/T1027 Encoded PowerShell: command line (Sysmon 1) and decoded script (4104)</title>
+      <table>
+        <search>
+          <query>index=windows ((source="*Sysmon*" EventCode=1 Image="*powershell.exe") OR EventCode=4104) | rex field=Message "(?s)Creating Scriptblock text \(\d+ of \d+\):\s+(?&lt;script&gt;.+?)\s+ScriptBlock ID" | eval encoded_cmd=if(EventCode=1 AND match(CommandLine, "(?i)\s-e(nc|ncodedcommand|c)?\s"), CommandLine, null()) | where isnotnull(encoded_cmd) OR (EventCode=4104 AND match(script, "(?i)whoami|IEX|Invoke-Expression|DownloadString|FromBase64String|Encoded")) | eval what=if(EventCode=1, "Encoded command line", "Decoded script (4104)"), detail=substr(coalesce(encoded_cmd, script), 1, 250) | table _time host what detail | sort - _time | head 20</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Events from the victim over time</title>
+      <chart>
+        <search>
+          <query>index=windows host=WIN10-VICTIM | timechart span=10m count BY sourcetype</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+      </chart>
+    </panel>
+  </row>
+</form>

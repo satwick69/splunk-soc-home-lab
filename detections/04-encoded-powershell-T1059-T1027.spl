@@ -1,0 +1,16 @@
+``` Detection 4a: Encoded PowerShell command line
+    (MITRE ATT&CK T1059.001 - PowerShell, T1027 - Obfuscated Files or Information)
+    Sysmon Event 1 = process created. Attackers hide commands with -EncodedCommand
+    (or short forms like -enc / -ec / -e) followed by Base64 text. ```
+index=windows source="*Sysmon*" EventCode=1 Image="*powershell.exe"
+| regex CommandLine="(?i)\s-e(nc|ncodedcommand|c)?\s"
+| rex field=CommandLine "(?i)\s-e\w*\s+(?<encoded>[A-Za-z0-9+/=]{20,})"
+| table _time, host, User, ParentImage, CommandLine, encoded
+
+``` Detection 4b: What the hidden command really did
+    PowerShell script block logging (Event 4104) records the DECODED script,
+    so the analyst can read what the Base64 was hiding. ```
+index=windows EventCode=4104
+| rex field=Message "(?s)Creating Scriptblock text \(\d+ of \d+\):\s+(?<script>.+?)\s+ScriptBlock ID"
+| search script="*"
+| table _time, host, script

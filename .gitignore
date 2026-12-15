@@ -1,0 +1,17 @@
+# Big or private files that must not go to GitHub
+ISO/
+VMs/
+private-do-not-upload/
+
+# Installers and third-party downloads (get them from the official sites)
+tools/*.exe
+tools/*.msi
+tools/*.zip
+tools/Sysmon/
+tools/sysmonconfig-export.xml
+
+# Runtime files of the alert script
+alerting/alert_state.json
+alerting/*.log
+alerting/__pycache__/
+hyperv-change.log

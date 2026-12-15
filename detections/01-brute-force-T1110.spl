@@ -1,0 +1,9 @@
+``` Detection 1: Brute force (MITRE ATT&CK T1110 - Brute Force)
+    Event 4625 = failed logon. 5+ failures for one account from one source = suspicious.
+    In 4625 the Account_Name field has two values: [0] the "subject" (usually "-") and
+    [1] the account that failed to log on, so we take the second one with mvindex. ```
+index=windows EventCode=4625
+| eval target_user=mvindex(Account_Name, 1)
+| stats count AS failures, min(_time) AS first_seen, max(_time) AS last_seen BY host, target_user, Source_Network_Address
+| where failures >= 5
+| convert ctime(first_seen) ctime(last_seen)

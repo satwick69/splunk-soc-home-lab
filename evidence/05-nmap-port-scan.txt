@@ -1,0 +1,8 @@
+# Nmap 7.993 scan initiated Wed Dec 16 01:00:57 2026 as: "C:\\Program Files (x86)\\Nmap\\nmap.exe" -Pn -sS -T4 --top-ports 1000 -oN D:\\SOC-Lab\\evidence\\05-nmap-port-scan.txt 192.168.164.10
+Nmap scan report for 192.168.164.10
+Host is up (0.0010s latency).
+All 1000 scanned ports on 192.168.164.10 are in ignored states.
+Not shown: 1000 filtered tcp ports (no-response)
+MAC Address: 08:00:27:EE:DF:87 (Oracle VirtualBox virtual NIC)
+
+# Nmap done at Wed Dec 16 01:01:20 2026 -- 1 IP address (1 host up) scanned in 22.90 seconds

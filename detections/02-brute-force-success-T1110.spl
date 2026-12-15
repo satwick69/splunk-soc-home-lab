@@ -1,0 +1,10 @@
+``` Detection 2: Brute force followed by a successful logon (MITRE ATT&CK T1110 - Brute Force)
+    5+ failed logons (4625) and at least one successful logon (4624) for the same account
+    within the same 5-minute window = the attacker probably guessed the password.
+    Account_Name has two values in these events; [1] is the account being logged on to. ```
+index=windows (EventCode=4625 OR EventCode=4624)
+| eval user=mvindex(Account_Name, 1)
+| bin _time span=5m
+| stats count(eval(EventCode=4625)) AS failures, count(eval(EventCode=4624)) AS successes, values(Logon_Type) AS logon_types BY _time, host, user
+| where failures >= 5 AND successes >= 1
+| convert ctime(_time)

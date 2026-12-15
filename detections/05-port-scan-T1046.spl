@@ -1,0 +1,11 @@
+``` Detection 5: Port scan (MITRE ATT&CK T1046 - Network Service Discovery)
+    Windows Filtering Platform events (need auditpol "Filtering Platform Packet Drop" and
+    "Filtering Platform Connection" failure auditing on the victim):
+      5152 = packet dropped (port with nothing listening)
+      5157 = connection blocked (port where a program is listening)
+    One source touching many different ports within 5 minutes = port scan. ```
+index=windows (EventCode=5152 OR EventCode=5157) Direction=Inbound
+| bin _time span=5m
+| stats count AS packets, dc(Destination_Port) AS unique_ports, values(Destination_Address) AS target BY _time, host, Source_Address
+| where unique_ports >= 50
+| sort - unique_ports

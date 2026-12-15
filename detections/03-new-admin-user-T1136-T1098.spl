@@ -1,0 +1,12 @@
+``` Detection 3: New user created AND added to Administrators
+    (MITRE ATT&CK T1136.001 - Create Account: Local Account, T1098 - Account Manipulation)
+    4720 = user account created, 4732 = member added to a security-enabled local group.
+    Security_ID[1] is the new account / the member added, so we join the two events on it.
+    Accounts created by the computer itself (name ends in $) are Windows setup, so we skip them. ```
+index=windows (EventCode=4720 OR (EventCode=4732 Group_Name=Administrators))
+| eval actor=mvindex(Account_Name, 0), member_sid=mvindex(Security_ID, 1),
+       new_user=if(EventCode=4720, mvindex(Account_Name, 1), null())
+| stats min(_time) AS first_seen, max(_time) AS last_seen, values(new_user) AS new_user,
+        values(actor) AS done_by, dc(EventCode) AS steps, values(EventCode) AS events BY host, member_sid
+| where steps=2 AND NOT match(done_by, "\$$")
+| convert ctime(first_seen) ctime(last_seen)
