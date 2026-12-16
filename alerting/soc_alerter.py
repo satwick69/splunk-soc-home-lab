@@ -120,6 +120,18 @@ RULES = [
                "| where accounts_targeted>=5",
         "key": ["_time", "host", "src"],
     },
+    {
+        "name": "Account added to a privileged domain group",
+        "mitre": "T1098, T1078.002",
+        "severity": "high",
+        "spl": "search index=windows host=DC01 (EventCode=4728 OR EventCode=4756) "
+               "Group_Name IN (\"Domain Admins\",\"Enterprise Admins\",\"Schema Admins\",\"Administrators\") earliest={lb_long} "
+               "| eval member_dn=mvindex(Account_Name,1), added_by=mvindex(Account_Name,0) "
+               "| rex field=member_dn \"^CN=(?<member>[^,]+)\" | eval member=coalesce(member,member_dn) "
+               "| where NOT match(added_by, \"\\$$\") AND added_by!=\"ANONYMOUS LOGON\" "
+               "| stats values(added_by) AS added_by BY member Group_Name",
+        "key": ["member", "Group_Name"],
+    },
 ]
 
 

@@ -1,0 +1,23 @@
+index=windows host=DC01 (EventCode=4728 OR EventCode=4756) Group_Name IN ("Domain Admins","Enterprise Admins","Schema Admins","Administrators")
+``` Privileged domain group change (MITRE T1098 Account Manipulation, T1078.002 Domain Accounts)
+
+   One of the strongest signs of a domain takeover is an account suddenly
+   joining a highly privileged group. Windows logs it on the domain controller:
+     4728 = a member was added to a security-enabled GLOBAL group  (Domain Admins, ...)
+     4756 = a member was added to a security-enabled UNIVERSAL group (Enterprise Admins)
+
+   We watch only the groups that grant domain-wide power, and we show who was
+   added and who did it. Membership of these groups should change very rarely,
+   so every hit is worth a look.
+
+   On 4728/4756, Account_Name[0] is the admin doing the change and Account_Name[1]
+   is the member being added (logged as a distinguished name, e.g.
+   "CN=Temp IT,OU=Lab,DC=lab,DC=local"), so we pull the CN out of it.
+```
+| eval member_dn = mvindex(Account_Name, 1), added_by = mvindex(Account_Name, 0)
+| rex field=member_dn "^CN=(?<member>[^,]+)"
+| eval member = coalesce(member, member_dn)
+| where NOT match(added_by, "\$$") AND added_by!="ANONYMOUS LOGON"
+| table _time Group_Name member added_by host
+| rename Group_Name AS "Privileged group", member AS "Account added", added_by AS "Added by"
+| sort - _time

@@ -110,6 +110,20 @@
         <option name="useColors">1</option>
       </single>
     </panel>
+    <panel>
+      <title>T1098 Adds to privileged domain groups</title>
+      <single>
+        <search>
+          <query>index=windows host=DC01 (EventCode=4728 OR EventCode=4756) Group_Name IN ("Domain Admins","Enterprise Admins","Schema Admins","Administrators") | eval added_by=mvindex(Account_Name,0) | where NOT match(added_by, "\$$$$") AND added_by!="ANONYMOUS LOGON" | stats count</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
   </row>
 
   <row>
@@ -180,6 +194,19 @@
       <table>
         <search>
           <query>index=windows host=DC01 EventCode=4769 Ticket_Encryption_Type=0x17 | eval requested_by=mvindex(Account_Name,0) | where NOT match(requested_by, "\$$@") AND Service_Name!="krbtgt" AND NOT match(Service_Name, "\$$$$") | stats count AS rc4_tickets min(_time) AS first_seen values(Client_Address) AS source BY requested_by, Service_Name | convert ctime(first_seen) | rename Service_Name AS target_service_account | sort - rc4_tickets</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>T1098 Account added to a privileged domain group (4728/4756) on DC01</title>
+      <table>
+        <search>
+          <query>index=windows host=DC01 (EventCode=4728 OR EventCode=4756) Group_Name IN ("Domain Admins","Enterprise Admins","Schema Admins","Administrators") | eval member_dn=mvindex(Account_Name,1), added_by=mvindex(Account_Name,0) | rex field=member_dn "^CN=(?&lt;member&gt;[^,]+)" | eval member=coalesce(member,member_dn) | where NOT match(added_by, "\$$$$") AND added_by!="ANONYMOUS LOGON" | table _time Group_Name member added_by | sort - _time</query>
           <earliest>$tr.earliest$</earliest>
           <latest>$tr.latest$</latest>
         </search>

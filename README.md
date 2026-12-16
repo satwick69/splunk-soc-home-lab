@@ -50,6 +50,7 @@ Logs collected from the VM: `WinEventLog:Security`, `WinEventLog:System`, `WinEv
 | 5 | Port scan | [T1046](https://attack.mitre.org/techniques/T1046/) Network Service Discovery | 5152, 5157 | One source touching 50+ different ports within 5 minutes | [05](detections/05-port-scan-T1046.spl) |
 | 6 | Kerberoasting | [T1558.003](https://attack.mitre.org/techniques/T1558/003/) Kerberoasting | 4769 | A service ticket requested with weak RC4 encryption (0x17) for an account with an SPN | [06](detections/06-kerberoasting-T1558-003.spl) |
 | 7 | Password spraying | [T1110.003](https://attack.mitre.org/techniques/T1110/003/) Password Spraying | 4625 | One source failing against 5+ different accounts in 10 minutes (wide, not deep) | [07](detections/07-password-spray-T1110-003.spl) |
+| 8 | Account added to a privileged domain group | [T1098](https://attack.mitre.org/techniques/T1098/) Account Manipulation, [T1078.002](https://attack.mitre.org/techniques/T1078/002/) Domain Accounts | 4728, 4756 | A user added to Domain Admins, Enterprise Admins, Schema Admins or Administrators | [08](detections/08-privileged-group-change-T1098.spl) |
 
 ---
 
@@ -65,6 +66,7 @@ Logs collected from the VM: `WinEventLog:Security`, `WinEventLog:System`, `WinEv
 | 5 | From the laptop: `nmap -Pn -sS -T4 --top-ports 1000 192.168.164.10` | 192.168.164.1 hit 1,000 unique ports, 2,000+ dropped packets |
 | 6 | On DC01: a domain account requests a service ticket for the `svc_sql` SPN (`New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken`) | Event 4769 for `svc_sql` with RC4 (0x17) encryption |
 | 7 | On DC01: two common passwords tried against 8 accounts (`net use ... /user:lab\<account>`) | One source (127.0.0.1) failing against 8 distinct accounts |
+| 8 | On DC01: an account is added to the Domain Admins group (`Add-ADGroupMember 'Domain Admins' ...`) | Event 4728 showing the account, the group and who added it |
 
 Evidence: [screenshots/](screenshots/), [recordings/](recordings/), [evidence/05-nmap-port-scan.txt](evidence/05-nmap-port-scan.txt).
 
@@ -122,6 +124,10 @@ Live test: a fresh brute force against a new user `intruder` was alerted automat
 10. Simulate password spraying on the domain: a couple of common passwords are tried against many accounts at once. Unlike brute force (detection 1, which hammers one account and trips the lockout), spraying stays shallow per account to stay under the lockout threshold, so the detection looks for **one source failing against many different accounts** instead of many failures for one account.
 
 ![Password spraying detection](screenshots/20-password-spray-4625.jpg)
+
+11. Detect privilege escalation in the domain: watch for any account added to a highly privileged group (**Domain Admins**, **Enterprise Admins**, **Schema Admins**, **Administrators**). Windows logs this on the domain controller as **Event 4728** (global group) or **4756** (universal group). Membership of these groups should change very rarely, so every addition is worth reviewing. The detection shows the account added, the group and who added it.
+
+![Privileged group change](screenshots/21-privileged-group-change-4728.jpg)
 
 ---
 
