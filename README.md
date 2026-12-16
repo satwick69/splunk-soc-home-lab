@@ -49,6 +49,7 @@ Logs collected from the VM: `WinEventLog:Security`, `WinEventLog:System`, `WinEv
 | 4 | Encoded PowerShell | [T1059.001](https://attack.mitre.org/techniques/T1059/001/) PowerShell, [T1027](https://attack.mitre.org/techniques/T1027/) Obfuscated Files or Information | Sysmon 1, 4104 | `-EncodedCommand` on the command line; 4104 shows the decoded script | [04](detections/04-encoded-powershell-T1059-T1027.spl) |
 | 5 | Port scan | [T1046](https://attack.mitre.org/techniques/T1046/) Network Service Discovery | 5152, 5157 | One source touching 50+ different ports within 5 minutes | [05](detections/05-port-scan-T1046.spl) |
 | 6 | Kerberoasting | [T1558.003](https://attack.mitre.org/techniques/T1558/003/) Kerberoasting | 4769 | A service ticket requested with weak RC4 encryption (0x17) for an account with an SPN | [06](detections/06-kerberoasting-T1558-003.spl) |
+| 7 | Password spraying | [T1110.003](https://attack.mitre.org/techniques/T1110/003/) Password Spraying | 4625 | One source failing against 5+ different accounts in 10 minutes (wide, not deep) | [07](detections/07-password-spray-T1110-003.spl) |
 
 ---
 
@@ -63,6 +64,7 @@ Logs collected from the VM: `WinEventLog:Security`, `WinEventLog:System`, `WinEv
 | 4 | `powershell -EncodedCommand <Base64>` (harmless: prints a message, `whoami`, `hostname`) | Encoded command line (Sysmon 1) and decoded script (4104) |
 | 5 | From the laptop: `nmap -Pn -sS -T4 --top-ports 1000 192.168.164.10` | 192.168.164.1 hit 1,000 unique ports, 2,000+ dropped packets |
 | 6 | On DC01: a domain account requests a service ticket for the `svc_sql` SPN (`New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken`) | Event 4769 for `svc_sql` with RC4 (0x17) encryption |
+| 7 | On DC01: two common passwords tried against 8 accounts (`net use ... /user:lab\<account>`) | One source (127.0.0.1) failing against 8 distinct accounts |
 
 Evidence: [screenshots/](screenshots/), [recordings/](recordings/), [evidence/05-nmap-port-scan.txt](evidence/05-nmap-port-scan.txt).
 
@@ -116,6 +118,10 @@ Live test: a fresh brute force against a new user `intruder` was alerted automat
 **Why this is exploitable:** any domain user can request a service ticket for any account that has an SPN. Part of that ticket is encrypted with the service account's password. An attacker requests the ticket, takes it offline and cracks the password. Service tickets using **RC4 (0x17)** instead of **AES (0x12)** are the warning sign, so the detection alerts on 4769 events with RC4 encryption (excluding machine accounts and `krbtgt`).
 
 ![Kerberoasting detection](screenshots/18-dc01-kerberoasting-dashboard.jpg)
+
+10. Simulate password spraying on the domain: a couple of common passwords are tried against many accounts at once. Unlike brute force (detection 1, which hammers one account and trips the lockout), spraying stays shallow per account to stay under the lockout threshold, so the detection looks for **one source failing against many different accounts** instead of many failures for one account.
+
+![Password spraying detection](screenshots/20-password-spray-4625.jpg)
 
 ---
 

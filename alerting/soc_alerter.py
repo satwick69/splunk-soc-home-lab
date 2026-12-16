@@ -109,6 +109,17 @@ RULES = [
                "| stats count AS rc4_tickets values(Client_Address) AS src BY requested_by Service_Name",
         "key": ["requested_by", "Service_Name"],
     },
+    {
+        "name": "Password spraying - one source, many accounts",
+        "mitre": "T1110.003",
+        "severity": "high",
+        "spl": "search index=windows EventCode=4625 earliest={lb} "
+               "| eval target_user=mvindex(Account_Name,1), src=coalesce(Source_Network_Address,Ip_Address) "
+               "| bin _time span=10m "
+               "| stats dc(target_user) AS accounts_targeted count AS attempts BY _time host src "
+               "| where accounts_targeted>=5",
+        "key": ["_time", "host", "src"],
+    },
 ]
 
 

@@ -96,6 +96,20 @@
         <option name="useColors">1</option>
       </single>
     </panel>
+    <panel>
+      <title>T1110.003 Password spray sources</title>
+      <single>
+        <search>
+          <query>index=windows EventCode=4625 | eval target_user=mvindex(Account_Name,1), src=coalesce(Source_Network_Address,Ip_Address) | bin _time span=10m | stats dc(target_user) AS accounts_targeted BY _time, host, src | where accounts_targeted &gt;= 5 | stats dc(src)</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
   </row>
 
   <row>
@@ -166,6 +180,19 @@
       <table>
         <search>
           <query>index=windows host=DC01 EventCode=4769 Ticket_Encryption_Type=0x17 | eval requested_by=mvindex(Account_Name,0) | where NOT match(requested_by, "\$$@") AND Service_Name!="krbtgt" AND NOT match(Service_Name, "\$$$$") | stats count AS rc4_tickets min(_time) AS first_seen values(Client_Address) AS source BY requested_by, Service_Name | convert ctime(first_seen) | rename Service_Name AS target_service_account | sort - rc4_tickets</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>T1110.003 Password spraying: one source failing against many accounts (10 min)</title>
+      <table>
+        <search>
+          <query>index=windows EventCode=4625 | eval target_user=mvindex(Account_Name,1), src=coalesce(Source_Network_Address,Ip_Address) | bin _time span=10m | stats dc(target_user) AS accounts_targeted count AS attempts values(target_user) AS accounts_tried BY _time, host, src | where accounts_targeted &gt;= 5 | sort - accounts_targeted</query>
           <earliest>$tr.earliest$</earliest>
           <latest>$tr.latest$</latest>
         </search>
