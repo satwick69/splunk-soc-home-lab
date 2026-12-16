@@ -132,6 +132,16 @@ RULES = [
                "| stats values(added_by) AS added_by BY member Group_Name",
         "key": ["member", "Group_Name"],
     },
+    {
+        "name": "Explicit-credential logon (possible lateral movement)",
+        "mitre": "T1078, T1021",
+        "severity": "medium",
+        "spl": "search index=windows host=DC01 EventCode=4648 earliest={lb} "
+               "| eval subject=mvindex(Account_Name,0), account_used=mvindex(Account_Name,1), src=Network_Address "
+               "| where subject!=account_used AND NOT match(subject,\"\\$$\") AND NOT match(account_used,\"\\$$\") "
+               "| stats count AS uses BY subject account_used src",
+        "key": ["subject", "account_used", "src"],
+    },
 ]
 
 

@@ -124,6 +124,20 @@
         <option name="useColors">1</option>
       </single>
     </panel>
+    <panel>
+      <title>T1078 Explicit-credential logons</title>
+      <single>
+        <search>
+          <query>index=windows host=DC01 EventCode=4648 | eval subject=mvindex(Account_Name,0), account_used=mvindex(Account_Name,1) | where subject!=account_used AND NOT match(subject, "\$$$$") AND NOT match(account_used, "\$$$$") | stats count</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xf8be34"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
   </row>
 
   <row>
@@ -194,6 +208,19 @@
       <table>
         <search>
           <query>index=windows host=DC01 EventCode=4769 Ticket_Encryption_Type=0x17 | eval requested_by=mvindex(Account_Name,0) | where NOT match(requested_by, "\$$@") AND Service_Name!="krbtgt" AND NOT match(Service_Name, "\$$$$") | stats count AS rc4_tickets min(_time) AS first_seen values(Client_Address) AS source BY requested_by, Service_Name | convert ctime(first_seen) | rename Service_Name AS target_service_account | sort - rc4_tickets</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>T1078 Explicit-credential logons on DC01 (4648): one account using another's credentials</title>
+      <table>
+        <search>
+          <query>index=windows host=DC01 EventCode=4648 | eval subject=mvindex(Account_Name,0), account_used=mvindex(Account_Name,1), src=Network_Address | where subject!=account_used AND NOT match(subject, "\$$$$") AND NOT match(account_used, "\$$$$") | stats count AS uses values(Target_Server_Name) AS target_server BY subject account_used src | sort - uses</query>
           <earliest>$tr.earliest$</earliest>
           <latest>$tr.latest$</latest>
         </search>

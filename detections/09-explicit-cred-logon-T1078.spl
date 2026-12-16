@@ -1,0 +1,26 @@
+index=windows host=DC01 EventCode=4648
+``` Explicit-credential logon (MITRE T1078 Valid Accounts, T1021 Remote Services)
+
+   Event 4648 = "A logon was attempted using explicit credentials", i.e. one
+   account deliberately ran something AS ANOTHER account (the RUNAS pattern, or
+   `net use ... /user:`). Attackers who have stolen a credential do exactly this
+   to move from one account or host to another using those creds.
+
+   A 4648 event has two account names:
+     Account_Name[0] = the account doing it (the subject)
+     Account_Name[1] = the account whose credentials were used (the target)
+
+   Normal Windows services raise 4648 constantly under machine accounts (ending
+   in $), so we drop those, and we only keep events where the subject used a
+   DIFFERENT account's credentials - the credential-reuse pattern worth a look.
+```
+| eval subject = mvindex(Account_Name, 0),
+       account_used = mvindex(Account_Name, 1),
+       src = Network_Address
+| where subject != account_used
+        AND NOT match(subject, "\$$") AND NOT match(account_used, "\$$")
+| stats count AS uses min(_time) AS firstTime values(Target_Server_Name) AS target_server by subject account_used src
+| eval firstTime = strftime(firstTime, "%Y-%m-%d %H:%M:%S")
+| rename subject AS "Run by", account_used AS "Credentials used",
+         src AS "Source", target_server AS "Target server"
+| sort - uses

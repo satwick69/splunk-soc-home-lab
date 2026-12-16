@@ -1,8 +1,28 @@
-# Splunk SOC Home Lab: Detecting Attacks on a Windows 10 Endpoint
+# Splunk SOC Home Lab — Detection & Response Case Study
 
-A home Security Operations Centre (SOC) lab built on one Windows laptop. A Windows 10 "victim" virtual machine sends its security logs to Splunk. I attacked it, wrote Splunk detections for each attack, mapped them to MITRE ATT&CK, built a dashboard, and set up automatic alerting.
+A home Security Operations Centre (SOC) lab built on a single laptop, used to run the **full detection-and-response workflow end to end**: stand up a monitored Windows environment, simulate real attacks against it, engineer Splunk detections that catch them, map each to MITRE ATT&CK, alert on them, and write an analyst incident report for every one.
+
+The lab covers **two environments** — a Windows 10 endpoint and an Active Directory domain controller — and **9 detections** spanning endpoint and identity attacks.
 
 **Author:** Siddh ([@satwick69](https://github.com/satwick69))
+
+### What this demonstrates
+- **Detection engineering** — turning attacker behaviour into tuned Splunk searches (including fixing real false positives).
+- **Log analysis** — Windows Security, Sysmon, PowerShell and Kerberos events, and the exact fields that matter.
+- **MITRE ATT&CK** — every detection mapped to a technique.
+- **Incident response** — a [one-page write-up per detection](incident-reports/): triage, containment and prevention, the way an analyst works a real alert.
+- **Automation & engineering** — Python alerting on the REST API, a dashboard, and the infrastructure/networking to make it all run.
+
+### Contents
+- [Lab architecture](#lab-architecture)
+- [Detections and MITRE ATT&CK mapping](#detections-and-mitre-attck-mapping)
+- [Attack simulations and results](#attack-simulations-and-results)
+- [Incident reports](#incident-reports)
+- [Dashboard](#dashboard)
+- [Alerting without a paid licence](#alerting-without-a-paid-licence)
+- [Setup summary](#setup-summary)
+- [Problems I hit and how I fixed them](#problems-i-hit-and-how-i-fixed-them)
+- [Skills shown](#skills-shown)
 
 ---
 
@@ -14,25 +34,28 @@ A home Security Operations Centre (SOC) lab built on one Windows laptop. A Windo
  │   Splunk Enterprise (Free licence)        Nmap 7.99 (attacker)      soc_alerter.py      │
  │   Web UI :8001 · receiving :9997          192.168.164.1             every 5 minutes     │
  │        ▲                                        │                   via Task Scheduler  │
- │        │ logs (NAT, 10.0.2.2:9997)              │ port scan                             │
- │        │                                        ▼ (host-only network)                   │
- │   ┌──────────────── VirtualBox VM: WIN10-VICTIM (Windows 10 Pro, 2 GB RAM) ──────────┐ │
- │   │  Sysmon (SwiftOnSecurity config) · PowerShell script block logging (4104)        │ │
- │   │  Windows audit policy: Filtering Platform Connection + Packet Drop (5157/5152)   │ │
- │   │  Splunk Universal Forwarder → index=windows                                       │ │
- │   │  IP 192.168.164.10 (host-only) + NAT                                              │ │
- │   └───────────────────────────────────────────────────────────────────────────────────┘ │
+ │        │ logs → index=windows                   │ port scan                             │
+ │        │                                        ▼ (host-only network 192.168.164.0/24)  │
+ │   ┌──────── VM: WIN10-VICTIM ────────┐   ┌──────── VM: DC01 (lab.local) ────────┐       │
+ │   │ Windows 10 Pro · 2 GB RAM        │   │ Windows Server 2022 · domain controller│      │
+ │   │ Sysmon (SwiftOnSecurity)         │   │ Sysmon · Kerberos ticket auditing      │      │
+ │   │ PowerShell 4104 logging          │   │ weak svc_sql (SPN + RC4) · jdoe         │      │
+ │   │ WFP auditing (5152/5157)         │   │ Universal Forwarder                    │      │
+ │   │ Universal Forwarder              │   │ 192.168.164.5                          │      │
+ │   │ 192.168.164.10                   │   └────────────────────────────────────────┘      │
+ │   └──────────────────────────────────┘                                                  │
  └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 | Component | Role |
 |---|---|
-| Splunk Enterprise 10.4 (Free licence) | SIEM: stores and searches the logs (`index=windows`) |
-| Windows 10 Pro VM `WIN10-VICTIM` | The monitored endpoint that gets attacked |
-| Sysmon + SwiftOnSecurity config | Detailed process and network logging |
+| Splunk Enterprise 10.4 (Free licence) | SIEM: stores and searches the logs (`index=windows`, alerts in `index=alerts`) |
+| Windows 10 Pro VM `WIN10-VICTIM` | Monitored endpoint that gets attacked |
+| Windows Server 2022 VM `DC01` | Active Directory domain controller for `lab.local` (identity attacks) |
+| Sysmon + SwiftOnSecurity config | Detailed process and network logging on both VMs |
 | Splunk Universal Forwarder 10.4 | Ships Security, System, Sysmon and PowerShell logs to Splunk |
 | Nmap 7.99 on the laptop | Attacker for the port scan |
-| `soc_alerter.py` | Scheduled alerting (Splunk Free has no alerts) |
+| `soc_alerter.py` | Scheduled alerting (Splunk Free has no built-in alerts) |
 
 Logs collected from the VM: `WinEventLog:Security`, `WinEventLog:System`, `WinEventLog:Microsoft-Windows-Sysmon/Operational`, `WinEventLog:Microsoft-Windows-PowerShell/Operational`.
 
@@ -40,17 +63,20 @@ Logs collected from the VM: `WinEventLog:Security`, `WinEventLog:System`, `WinEv
 
 ## Detections and MITRE ATT&CK mapping
 
-| # | Detection | MITRE ATT&CK | Windows events | How it detects | Search |
+Every detection has a matching Splunk search (`detections/`) and a one-page [incident report](incident-reports/) with triage and response steps.
+
+| # | Detection | MITRE ATT&CK | Events | Host | Search · Report |
 |---|---|---|---|---|---|
-| 1 | Brute force | [T1110](https://attack.mitre.org/techniques/T1110/) Brute Force | 4625 | 5+ failed logons for one account from one source | [01](detections/01-brute-force-T1110.spl) |
-| 2 | Brute force followed by success | [T1110](https://attack.mitre.org/techniques/T1110/) Brute Force | 4625 → 4624 | 5+ failures and a success for the same account within 5 minutes | [02](detections/02-brute-force-success-T1110.spl) |
-| 2b | Account lockout | [T1110](https://attack.mitre.org/techniques/T1110/) Brute Force | 4740 | Windows locked an account after repeated wrong passwords | [02b](detections/02b-account-lockout-T1110.spl) |
-| 3 | New user made administrator | [T1136.001](https://attack.mitre.org/techniques/T1136/001/) Create Account: Local, [T1098](https://attack.mitre.org/techniques/T1098/) Account Manipulation | 4720 + 4732 | Same account created and added to Administrators (ignores accounts created by Windows setup) | [03](detections/03-new-admin-user-T1136-T1098.spl) |
-| 4 | Encoded PowerShell | [T1059.001](https://attack.mitre.org/techniques/T1059/001/) PowerShell, [T1027](https://attack.mitre.org/techniques/T1027/) Obfuscated Files or Information | Sysmon 1, 4104 | `-EncodedCommand` on the command line; 4104 shows the decoded script | [04](detections/04-encoded-powershell-T1059-T1027.spl) |
-| 5 | Port scan | [T1046](https://attack.mitre.org/techniques/T1046/) Network Service Discovery | 5152, 5157 | One source touching 50+ different ports within 5 minutes | [05](detections/05-port-scan-T1046.spl) |
-| 6 | Kerberoasting | [T1558.003](https://attack.mitre.org/techniques/T1558/003/) Kerberoasting | 4769 | A service ticket requested with weak RC4 encryption (0x17) for an account with an SPN | [06](detections/06-kerberoasting-T1558-003.spl) |
-| 7 | Password spraying | [T1110.003](https://attack.mitre.org/techniques/T1110/003/) Password Spraying | 4625 | One source failing against 5+ different accounts in 10 minutes (wide, not deep) | [07](detections/07-password-spray-T1110-003.spl) |
-| 8 | Account added to a privileged domain group | [T1098](https://attack.mitre.org/techniques/T1098/) Account Manipulation, [T1078.002](https://attack.mitre.org/techniques/T1078/002/) Domain Accounts | 4728, 4756 | A user added to Domain Admins, Enterprise Admins, Schema Admins or Administrators | [08](detections/08-privileged-group-change-T1098.spl) |
+| 1 | Brute force | [T1110](https://attack.mitre.org/techniques/T1110/) Brute Force | 4625 | Endpoint | [search](detections/01-brute-force-T1110.spl) · [IR-01](incident-reports/IR-01-brute-force.md) |
+| 2 | Brute force followed by success | [T1110](https://attack.mitre.org/techniques/T1110/) Brute Force | 4625 → 4624 | Endpoint | [search](detections/02-brute-force-success-T1110.spl) · [IR-02](incident-reports/IR-02-brute-force-success.md) |
+| 2b | Account lockout | [T1110](https://attack.mitre.org/techniques/T1110/) Brute Force | 4740 | Endpoint | [search](detections/02b-account-lockout-T1110.spl) · (in IR-01) |
+| 3 | New user made administrator | [T1136.001](https://attack.mitre.org/techniques/T1136/001/), [T1098](https://attack.mitre.org/techniques/T1098/) | 4720 + 4732 | Endpoint | [search](detections/03-new-admin-user-T1136-T1098.spl) · [IR-03](incident-reports/IR-03-new-admin-user.md) |
+| 4 | Encoded PowerShell | [T1059.001](https://attack.mitre.org/techniques/T1059/001/), [T1027](https://attack.mitre.org/techniques/T1027/) | Sysmon 1, 4104 | Endpoint | [search](detections/04-encoded-powershell-T1059-T1027.spl) · [IR-04](incident-reports/IR-04-encoded-powershell.md) |
+| 5 | Port scan | [T1046](https://attack.mitre.org/techniques/T1046/) Network Service Discovery | 5152, 5157 | Endpoint | [search](detections/05-port-scan-T1046.spl) · [IR-05](incident-reports/IR-05-port-scan.md) |
+| 6 | Kerberoasting | [T1558.003](https://attack.mitre.org/techniques/T1558/003/) Kerberoasting | 4769 | DC | [search](detections/06-kerberoasting-T1558-003.spl) · [IR-06](incident-reports/IR-06-kerberoasting.md) |
+| 7 | Password spraying | [T1110.003](https://attack.mitre.org/techniques/T1110/003/) Password Spraying | 4625 | DC | [search](detections/07-password-spray-T1110-003.spl) · [IR-07](incident-reports/IR-07-password-spray.md) |
+| 8 | Added to a privileged domain group | [T1098](https://attack.mitre.org/techniques/T1098/), [T1078.002](https://attack.mitre.org/techniques/T1078/002/) | 4728, 4756 | DC | [search](detections/08-privileged-group-change-T1098.spl) · [IR-08](incident-reports/IR-08-privileged-group-change.md) |
+| 9 | Explicit-credential logon (lateral movement) | [T1078](https://attack.mitre.org/techniques/T1078/), [T1021](https://attack.mitre.org/techniques/T1021/) | 4648 | DC | [search](detections/09-explicit-cred-logon-T1078.spl) · [IR-09](incident-reports/IR-09-explicit-cred-logon.md) |
 
 ---
 
@@ -67,8 +93,15 @@ Logs collected from the VM: `WinEventLog:Security`, `WinEventLog:System`, `WinEv
 | 6 | On DC01: a domain account requests a service ticket for the `svc_sql` SPN (`New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken`) | Event 4769 for `svc_sql` with RC4 (0x17) encryption |
 | 7 | On DC01: two common passwords tried against 8 accounts (`net use ... /user:lab\<account>`) | One source (127.0.0.1) failing against 8 distinct accounts |
 | 8 | On DC01: an account is added to the Domain Admins group (`Add-ADGroupMember 'Domain Admins' ...`) | Event 4728 showing the account, the group and who added it |
+| 9 | On DC01: a process is run as another account's credentials (`net use ... /user:lab\jdoe`) | Event 4648 showing one account using another's credentials |
 
 Evidence: [screenshots/](screenshots/), [recordings/](recordings/), [evidence/05-nmap-port-scan.txt](evidence/05-nmap-port-scan.txt).
+
+---
+
+## Incident reports
+
+The analyst half of the project. For each detection there is a one-page report — **what happened, MITRE mapping, log evidence, triage steps, containment, and prevention** — the way a SOC analyst works a real alert. See [`incident-reports/`](incident-reports/) for all nine.
 
 ---
 
@@ -129,6 +162,10 @@ Live test: a fresh brute force against a new user `intruder` was alerted automat
 
 ![Privileged group change](screenshots/21-privileged-group-change-4728.jpg)
 
+12. Detect lateral movement: watch for **Event 4648** (a logon using explicit credentials) where one account runs something as a *different* account — the `runas` pattern attackers use with stolen credentials. Machine-account noise is filtered out so only real credential reuse remains.
+
+![Explicit-credential logon](screenshots/22-explicit-cred-logon-4648.jpg)
+
 ---
 
 ## Problems I hit and how I fixed them
@@ -149,13 +186,17 @@ Live test: a fresh brute force against a new user `intruder` was alerted automat
 
 ## Skills shown
 
-SIEM (Splunk SPL, dashboards, REST API) · Windows event logging (4624, 4625, 4720, 4732, 4740, 4104, 4769, 5152, 5157) · Sysmon · Active Directory and Kerberos · MITRE ATT&CK mapping · attack simulation · detection tuning and false positives · Python automation · VirtualBox networking.
+- **SIEM / detection engineering** — Splunk SPL, dashboards (Simple XML), REST API, false-positive tuning
+- **Windows & AD log analysis** — Security, Sysmon, PowerShell and Kerberos events (4624, 4625, 4648, 4720, 4728, 4732, 4740, 4756, 4769, 4104, 5152, 5157)
+- **Active Directory & Kerberos** — domain controller, SPNs, ticket encryption types
+- **MITRE ATT&CK** — mapping behaviour to techniques across endpoint and identity
+- **Incident response** — triage, containment and prevention write-ups per detection
+- **Automation & infrastructure** — Python alerting on the REST API, Task Scheduler, VirtualBox networking
 
 ## Next steps
 
 - Shuffle SOAR: automatic blocking with VirusTotal enrichment
-- More Active Directory attacks: AS-REP roasting, DCSync
-- Written incident reports for each detection
+- More Active Directory attacks: AS-REP roasting, DCSync (require offensive tooling; intentionally left as future work)
 
 ## Credits and licences
 
