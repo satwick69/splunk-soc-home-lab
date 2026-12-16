@@ -39,7 +39,9 @@ python soc_playbook.py --demo          # one case per detection rule (clean samp
 python soc_playbook.py --apply         # also create a real (reversible) firewall block per IP
 ```
 
-It can be scheduled the same way as the alerter (Windows Task Scheduler, after the alerter run). Standard library only.
+### Scheduled
+
+It runs automatically via Windows Task Scheduler (task **SOC-Lab SOAR**, every 5 minutes, two minutes after the alerter) so detection → response is hands-free, like a real SOC. It runs in safe mode — no `--apply`, so nothing touches the host. Standard library only.
 
 ## Example
 

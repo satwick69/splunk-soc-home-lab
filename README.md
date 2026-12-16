@@ -142,7 +142,7 @@ Running it over the lab's alerts opens one case per detection, prioritised and w
 
 ![SOAR response cases](screenshots/23-soar-response-cases.jpg)
 
-It is **safe by default** — the only action that changes the host is an optional, reversible firewall block behind `--apply`. Full Shuffle SOAR needs Docker/Hyper-V, which would conflict with the VirtualBox VMs on this laptop, so these playbooks demonstrate the same skill without that conflict. See [`soar/README.md`](soar/README.md) for the playbook details.
+It runs **automatically every 5 minutes** (Windows Task Scheduler, two minutes after the alerter), so detection → response is hands-free like a real SOC. It is **safe by default** — the only action that changes the host is an optional, reversible firewall block behind `--apply`. Full Shuffle SOAR needs Docker/Hyper-V, which would conflict with the VirtualBox VMs on this laptop, so these playbooks demonstrate the same skill without that conflict. See [`soar/README.md`](soar/README.md) for the playbook details.
 
 ---
 
