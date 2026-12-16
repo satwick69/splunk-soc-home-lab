@@ -1,0 +1,43 @@
+{
+  "case_id": "CASE-20261216-192359-004-CRED",
+  "opened": "2026-12-16T19:23:59",
+  "rule": "Brute force - 5+ failed logons",
+  "mitre": "T1110",
+  "severity": "medium",
+  "verdict": "monitor",
+  "priority": "P3",
+  "priority_reasons": [
+    "alert severity = medium",
+    "175 related events from this source in 24h"
+  ],
+  "playbook": "credential_attack",
+  "playbook_summary": "Password attack against one or more accounts.",
+  "context": {
+    "source_ip": "127.0.0.1",
+    "account": "intruder",
+    "host": "WIN10-VICTIM",
+    "ip_class": "loopback (same host)",
+    "related_events_24h": "175",
+    "distinct_event_types_24h": "3",
+    "account_is_privileged": false
+  },
+  "auto_actions": [],
+  "recommended_actions": [
+    "Reset the password for intruder and any other targeted account",
+    "Confirm whether any attempt succeeded (search for a 4624 from 127.0.0.1)",
+    "Enable/confirm MFA for the affected accounts"
+  ],
+  "alert": {
+    "alert_time": "2026-12-16T02:28:03",
+    "rule": "Brute force - 5+ failed logons",
+    "mitre": "T1110",
+    "severity": "medium",
+    "details": {
+      "_time": "2026-12-16 02:25:00.000 India Standard Time",
+      "host": "WIN10-VICTIM",
+      "target_user": "intruder",
+      "Source_Network_Address": "127.0.0.1",
+      "failures": "13"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "case_id": "CASE-20261216-192406-009-LATE",
+  "opened": "2026-12-16T19:24:06",
+  "rule": "Explicit-credential logon (possible lateral movement)",
+  "mitre": "T1078, T1021",
+  "severity": "medium",
+  "verdict": "monitor",
+  "priority": "P3",
+  "priority_reasons": [
+    "alert severity = medium",
+    "175 related events from this source in 24h"
+  ],
+  "playbook": "lateral_movement",
+  "playbook_summary": "Explicit-credential use - possible lateral movement.",
+  "context": {
+    "source_ip": "127.0.0.1",
+    "account": "jdoe",
+    "host": "?",
+    "ip_class": "loopback (same host)",
+    "related_events_24h": "175",
+    "distinct_event_types_24h": "3",
+    "account_is_privileged": false
+  },
+  "auto_actions": [
+    "Open a case linking subject and used account"
+  ],
+  "recommended_actions": [
+    "Treat jdoe's credentials as potentially compromised; reset",
+    "Review the source host 127.0.0.1 and follow-on remote logons",
+    "Confirm the credential use was authorised (runas vs attacker)"
+  ],
+  "alert": {
+    "alert_time": "2026-12-16T19:11:31",
+    "rule": "Explicit-credential logon (possible lateral movement)",
+    "mitre": "T1078, T1021",
+    "severity": "medium",
+    "details": {
+      "subject": "labauto",
+      "account_used": "jdoe",
+      "src": "127.0.0.1",
+      "uses": "1"
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "case_id": "CASE-20261216-192357-003-RECO",
+  "opened": "2026-12-16T19:23:57",
+  "rule": "Port scan",
+  "mitre": "T1046",
+  "severity": "medium",
+  "verdict": "monitor",
+  "priority": "P3",
+  "priority_reasons": [
+    "alert severity = medium",
+    "2269 related events from this source in 24h"
+  ],
+  "playbook": "recon",
+  "playbook_summary": "Network reconnaissance (port scan).",
+  "context": {
+    "source_ip": "192.168.164.1",
+    "account": null,
+    "host": "WIN10-VICTIM",
+    "ip_class": "internal (private range)",
+    "related_events_24h": "2269",
+    "distinct_event_types_24h": "2"
+  },
+  "auto_actions": [
+    "Pushed 192.168.164.1 to blocklist.txt"
+  ],
+  "recommended_actions": [
+    "Identify the scanning host and why it is scanning",
+    "Review and close unnecessary exposed services on WIN10-VICTIM"
+  ],
+  "alert": {
+    "alert_time": "2026-12-16T02:21:48",
+    "rule": "Port scan",
+    "mitre": "T1046",
+    "severity": "medium",
+    "details": {
+      "_time": "2026-12-16 01:00:00.000 India Standard Time",
+      "host": "WIN10-VICTIM",
+      "Source_Address": "192.168.164.1",
+      "unique_ports": "1000"
+    }
+  }
+}

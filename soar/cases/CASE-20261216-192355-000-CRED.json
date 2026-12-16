@@ -1,0 +1,39 @@
+{
+  "case_id": "CASE-20261216-192355-000-CRED",
+  "opened": "2026-12-16T19:23:55",
+  "rule": "Brute force followed by successful logon",
+  "mitre": "T1110",
+  "severity": "high",
+  "verdict": "escalate",
+  "priority": "P2",
+  "priority_reasons": [
+    "alert severity = high"
+  ],
+  "playbook": "credential_attack",
+  "playbook_summary": "Password attack against one or more accounts.",
+  "context": {
+    "source_ip": null,
+    "account": "testuser",
+    "host": "WIN10-VICTIM",
+    "account_is_privileged": false
+  },
+  "auto_actions": [],
+  "recommended_actions": [
+    "Reset the password for testuser and any other targeted account",
+    "Confirm whether any attempt succeeded (search for a 4624 from the source)",
+    "Enable/confirm MFA for the affected accounts"
+  ],
+  "alert": {
+    "alert_time": "2026-12-16T02:21:46",
+    "rule": "Brute force followed by successful logon",
+    "mitre": "T1110",
+    "severity": "high",
+    "details": {
+      "_time": "2026-12-16 00:25:00.000 India Standard Time",
+      "host": "WIN10-VICTIM",
+      "user": "testuser",
+      "failures": "5",
+      "successes": "1"
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "case_id": "CASE-20261216-192404-008-MALI",
+  "opened": "2026-12-16T19:24:04",
+  "rule": "Encoded PowerShell command",
+  "mitre": "T1059.001, T1027",
+  "severity": "high",
+  "verdict": "escalate",
+  "priority": "P2",
+  "priority_reasons": [
+    "alert severity = high"
+  ],
+  "playbook": "malicious_execution",
+  "playbook_summary": "Obfuscated/encoded code execution on an endpoint.",
+  "context": {
+    "source_ip": null,
+    "account": null,
+    "host": "DC01"
+  },
+  "auto_actions": [
+    "Open a case and attach the decoded script for analysis"
+  ],
+  "recommended_actions": [
+    "Isolate DC01 if the decoded script is malicious",
+    "Capture any URLs/IPs the script references for blocking",
+    "Hunt for persistence and downloaded payloads"
+  ],
+  "alert": {
+    "alert_time": "2026-12-16T19:11:21",
+    "rule": "Encoded PowerShell command",
+    "mitre": "T1059.001, T1027",
+    "severity": "high",
+    "details": {
+      "_time": "2026-12-16 19:09:18.280 India Standard Time",
+      "host": "DC01",
+      "User": "NOT_TRANSLATED\nLAB\\labauto",
+      "CommandLine": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe powershell -NoProfile -NonInteractive -EncodedCommand IwAgAEUAeABwAGwAaQBjAGkAdAAtAGMAcgBlAGQAZQBuAHQAaQBhAGwAIABsAG8AZwBvAG4AIAAoAE0ASQBUAFIA"
+    }
+  }
+}

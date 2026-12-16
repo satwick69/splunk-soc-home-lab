@@ -1,0 +1,41 @@
+{
+  "case_id": "CASE-20261216-192355-001-ACCO",
+  "opened": "2026-12-16T19:23:55",
+  "rule": "New user created and added to Administrators",
+  "mitre": "T1136.001, T1098",
+  "severity": "high",
+  "verdict": "escalate",
+  "priority": "P2",
+  "priority_reasons": [
+    "alert severity = high"
+  ],
+  "playbook": "account_manipulation",
+  "playbook_summary": "New or escalated privileged account - persistence / privilege escalation.",
+  "context": {
+    "source_ip": null,
+    "account": "testuser",
+    "host": "WIN10-VICTIM",
+    "account_is_privileged": false
+  },
+  "auto_actions": [
+    "Open a high-priority case for review of testuser"
+  ],
+  "recommended_actions": [
+    "Disable or remove the account testuser if unauthorised",
+    "Review who made the change and whether that account is compromised",
+    "Hunt for other persistence (tasks, services, extra accounts)"
+  ],
+  "alert": {
+    "alert_time": "2026-12-16T02:21:47",
+    "rule": "New user created and added to Administrators",
+    "mitre": "T1136.001, T1098",
+    "severity": "high",
+    "details": {
+      "host": "WIN10-VICTIM",
+      "member_sid": "S-1-5-21-415147312-3689314035-2036220224-1002",
+      "new_user": "testuser",
+      "done_by": "labuser",
+      "steps": "2"
+    }
+  }
+}

@@ -20,6 +20,7 @@ The lab covers **two environments** — a Windows 10 endpoint and an Active Dire
 - [Incident reports](#incident-reports)
 - [Dashboard](#dashboard)
 - [Alerting without a paid licence](#alerting-without-a-paid-licence)
+- [SOAR — automated response](#soar--automated-response)
 - [Setup summary](#setup-summary)
 - [Problems I hit and how I fixed them](#problems-i-hit-and-how-i-fixed-them)
 - [Skills shown](#skills-shown)
@@ -131,6 +132,20 @@ Live test: a fresh brute force against a new user `intruder` was alerted automat
 
 ---
 
+## SOAR — automated response
+
+Detection tells you something happened; [`soar/soc_playbook.py`](soar/soc_playbook.py) decides what to do about it. It is a lightweight **SOAR** (Security Orchestration, Automation and Response) engine that runs the same workflow as a platform like Shuffle or Splunk SOAR:
+
+**trigger** (an alert fired) → **enrich** (source IP class, related-activity count, privileged-account check) → **decide** (verdict + P1–P4 priority) → **respond** (run the matching playbook: blocklist the attacker IP, recommend a password reset / account disable / host isolation) → **record** (open a structured [case file](soar/cases/), write a `soc:response` event back to Splunk, notify the analyst).
+
+Running it over the lab's alerts opens one case per detection, prioritised and with the automated action taken (the port scan case blocklists the scanning IP):
+
+![SOAR response cases](screenshots/23-soar-response-cases.jpg)
+
+It is **safe by default** — the only action that changes the host is an optional, reversible firewall block behind `--apply`. Full Shuffle SOAR needs Docker/Hyper-V, which would conflict with the VirtualBox VMs on this laptop, so these playbooks demonstrate the same skill without that conflict. See [`soar/README.md`](soar/README.md) for the playbook details.
+
+---
+
 ## Setup summary
 
 1. Install Splunk Enterprise, create `index=windows`, enable receiving on port 9997.
@@ -191,11 +206,12 @@ Live test: a fresh brute force against a new user `intruder` was alerted automat
 - **Active Directory & Kerberos** — domain controller, SPNs, ticket encryption types
 - **MITRE ATT&CK** — mapping behaviour to techniques across endpoint and identity
 - **Incident response** — triage, containment and prevention write-ups per detection
-- **Automation & infrastructure** — Python alerting on the REST API, Task Scheduler, VirtualBox networking
+- **SOAR / automated response** — a playbook engine that enriches, prioritises and responds to alerts and opens case files
+- **Automation & infrastructure** — Python alerting and SOAR on the REST API, Task Scheduler, VirtualBox networking
 
 ## Next steps
 
-- Shuffle SOAR: automatic blocking with VirusTotal enrichment
+- Migrate the SOAR playbooks into Shuffle (needs Docker/Hyper-V — out of scope on this laptop; see [`soar/README.md`](soar/README.md))
 - More Active Directory attacks: AS-REP roasting, DCSync (require offensive tooling; intentionally left as future work)
 
 ## Credits and licences

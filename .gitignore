@@ -16,5 +16,10 @@ alerting/*.log
 alerting/__pycache__/
 hyperv-change.log
 
+# Runtime files of the SOAR playbook (cases/ and blocklist.txt are kept as sample evidence)
+soar/playbook_state.json
+soar/*.log
+soar/__pycache__/
+
 # lab automation account password
 tools/labauto.txt

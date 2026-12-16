@@ -1,0 +1,42 @@
+{
+  "case_id": "CASE-20261216-192404-006-CRED",
+  "opened": "2026-12-16T19:24:04",
+  "rule": "Password spraying - one source, many accounts",
+  "mitre": "T1110.003",
+  "severity": "high",
+  "verdict": "escalate",
+  "priority": "P2",
+  "priority_reasons": [
+    "alert severity = high",
+    "175 related events from this source in 24h"
+  ],
+  "playbook": "credential_attack",
+  "playbook_summary": "Password attack against one or more accounts.",
+  "context": {
+    "source_ip": "127.0.0.1",
+    "account": null,
+    "host": "DC01",
+    "ip_class": "loopback (same host)",
+    "related_events_24h": "175",
+    "distinct_event_types_24h": "3"
+  },
+  "auto_actions": [],
+  "recommended_actions": [
+    "Reset the password for the account and any other targeted account",
+    "Confirm whether any attempt succeeded (search for a 4624 from 127.0.0.1)",
+    "Enable/confirm MFA for the affected accounts"
+  ],
+  "alert": {
+    "alert_time": "2026-12-16T18:14:11",
+    "rule": "Password spraying - one source, many accounts",
+    "mitre": "T1110.003",
+    "severity": "high",
+    "details": {
+      "_time": "2026-12-16 18:10:00.000 India Standard Time",
+      "host": "DC01",
+      "src": "127.0.0.1",
+      "accounts_targeted": "8",
+      "attempts": "16"
+    }
+  }
+}

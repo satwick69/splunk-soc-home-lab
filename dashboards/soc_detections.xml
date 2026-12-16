@@ -158,6 +158,22 @@
 
   <row>
     <panel>
+      <title>SOAR response cases (soc_playbook.py: automated triage and response)</title>
+      <table>
+        <search>
+          <query>index=alerts sourcetype=soc:response | table _time case_id priority verdict rule auto_actions source_ip account host | sort - _time</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <format type="color" field="priority">
+          <colorPalette type="map">{"P1":#DC4E41,"P2":#F8BE34,"P3":#53A051,"P4":#708794}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
       <title>T1110 Brute force: 5+ failed logons per account and source</title>
       <table>
         <search>

@@ -1,0 +1,44 @@
+{
+  "case_id": "CASE-20261216-192402-005-KERB",
+  "opened": "2026-12-16T19:24:02",
+  "rule": "Kerberoasting - RC4 service ticket requested",
+  "mitre": "T1558.003",
+  "severity": "high",
+  "verdict": "escalate",
+  "priority": "P2",
+  "priority_reasons": [
+    "alert severity = high",
+    "285 related events from this source in 24h"
+  ],
+  "playbook": "kerberoasting",
+  "playbook_summary": "Kerberoasting - a crackable service ticket was requested.",
+  "context": {
+    "source_ip": "::1",
+    "account": "labauto@LAB.LOCAL",
+    "host": "?",
+    "ip_class": "loopback (same host)",
+    "related_events_24h": "285",
+    "distinct_event_types_24h": "4",
+    "account_is_privileged": false
+  },
+  "auto_actions": [
+    "Flag the service account labauto@LAB.LOCAL for password rotation"
+  ],
+  "recommended_actions": [
+    "Rotate labauto@LAB.LOCAL to a long random password (25+ chars) or move to a gMSA",
+    "Reduce the privileges of the service account",
+    "Investigate the requesting account for other activity"
+  ],
+  "alert": {
+    "alert_time": "2026-12-16T17:54:57",
+    "rule": "Kerberoasting - RC4 service ticket requested",
+    "mitre": "T1558.003",
+    "severity": "high",
+    "details": {
+      "requested_by": "labauto@LAB.LOCAL",
+      "Service_Name": "svc_sql",
+      "rc4_tickets": "1",
+      "src": "::1"
+    }
+  }
+}
