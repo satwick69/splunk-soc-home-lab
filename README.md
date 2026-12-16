@@ -48,6 +48,7 @@ Logs collected from the VM: `WinEventLog:Security`, `WinEventLog:System`, `WinEv
 | 3 | New user made administrator | [T1136.001](https://attack.mitre.org/techniques/T1136/001/) Create Account: Local, [T1098](https://attack.mitre.org/techniques/T1098/) Account Manipulation | 4720 + 4732 | Same account created and added to Administrators (ignores accounts created by Windows setup) | [03](detections/03-new-admin-user-T1136-T1098.spl) |
 | 4 | Encoded PowerShell | [T1059.001](https://attack.mitre.org/techniques/T1059/001/) PowerShell, [T1027](https://attack.mitre.org/techniques/T1027/) Obfuscated Files or Information | Sysmon 1, 4104 | `-EncodedCommand` on the command line; 4104 shows the decoded script | [04](detections/04-encoded-powershell-T1059-T1027.spl) |
 | 5 | Port scan | [T1046](https://attack.mitre.org/techniques/T1046/) Network Service Discovery | 5152, 5157 | One source touching 50+ different ports within 5 minutes | [05](detections/05-port-scan-T1046.spl) |
+| 6 | Kerberoasting | [T1558.003](https://attack.mitre.org/techniques/T1558/003/) Kerberoasting | 4769 | A service ticket requested with weak RC4 encryption (0x17) for an account with an SPN | [06](detections/06-kerberoasting-T1558-003.spl) |
 
 ---
 
@@ -61,6 +62,7 @@ Logs collected from the VM: `WinEventLog:Security`, `WinEventLog:System`, `WinEv
 | 3 | `net user testuser <pw> /add` then `net localgroup Administrators testuser /add` | `testuser` created and added to Administrators by `labuser` |
 | 4 | `powershell -EncodedCommand <Base64>` (harmless: prints a message, `whoami`, `hostname`) | Encoded command line (Sysmon 1) and decoded script (4104) |
 | 5 | From the laptop: `nmap -Pn -sS -T4 --top-ports 1000 192.168.164.10` | 192.168.164.1 hit 1,000 unique ports, 2,000+ dropped packets |
+| 6 | On DC01: a domain account requests a service ticket for the `svc_sql` SPN (`New-Object System.IdentityModel.Tokens.KerberosRequestorSecurityToken`) | Event 4769 for `svc_sql` with RC4 (0x17) encryption |
 
 Evidence: [screenshots/](screenshots/), [recordings/](recordings/), [evidence/05-nmap-port-scan.txt](evidence/05-nmap-port-scan.txt).
 
@@ -105,6 +107,16 @@ Live test: a fresh brute force against a new user `intruder` was alerted automat
 5. Add a host-only network adapter to the VM so the laptop can reach it.
 6. Load the dashboard XML into Splunk and schedule `soc_alerter.py`.
 
+### Active Directory (phase 2)
+
+7. Create a Windows Server 2022 VM `DC01` (2 GB RAM, 40 GB disk, BIOS firmware).
+8. Run [`tools/setup-dc.ps1`](tools/setup-dc.ps1) three times as Administrator (it reboots between steps). It promotes the server to a domain controller for **lab.local**, creates an employee account `jdoe` and a deliberately weak service account `svc_sql` (an SPN plus RC4-only encryption, the classic Kerberoasting target), turns on Kerberos ticket auditing, and installs Sysmon and the Universal Forwarder.
+9. Simulate Kerberoasting: a domain account requests a service ticket for the `svc_sql` SPN, which fires Event 4769 with RC4 encryption.
+
+**Why this is exploitable:** any domain user can request a service ticket for any account that has an SPN. Part of that ticket is encrypted with the service account's password. An attacker requests the ticket, takes it offline and cracks the password. Service tickets using **RC4 (0x17)** instead of **AES (0x12)** are the warning sign, so the detection alerts on 4769 events with RC4 encryption (excluding machine accounts and `krbtgt`).
+
+![Kerberoasting detection](screenshots/18-dc01-kerberoasting-dashboard.jpg)
+
 ---
 
 ## Problems I hit and how I fixed them
@@ -118,17 +130,19 @@ Live test: a fresh brute force against a new user `intruder` was alerted automat
 | Port scan barely visible (7 events) | 5157 only logs ports with a listening program | Also enabled **Filtering Platform Packet Drop** (5152) |
 | No Splunk alerts | Free licence, Developer licence not available | Built scheduled alerting with the REST API |
 | Account locked during testing | Windows lockout policy after repeated failures | Turned this into a bonus detection (4740) |
+| DC01's logs never reached Splunk | VirtualBox 7 disables NAT localhost reachability by default on new VMs, so DC01 couldn't reach the host at 10.0.2.2 | Enabled `--nat-localhostreachable1 on` for DC01 |
+| Splunk stopped running searches | C: drive dropped below Splunk's 5 GB free-space minimum | Lowered `minFreeSpace` and freed disk |
 
 ---
 
 ## Skills shown
 
-SIEM (Splunk SPL, dashboards, REST API) · Windows event logging (4624, 4625, 4720, 4732, 4740, 4104, 5152, 5157) · Sysmon · MITRE ATT&CK mapping · attack simulation · detection tuning and false positives · Python automation · VirtualBox networking.
+SIEM (Splunk SPL, dashboards, REST API) · Windows event logging (4624, 4625, 4720, 4732, 4740, 4104, 4769, 5152, 5157) · Sysmon · Active Directory and Kerberos · MITRE ATT&CK mapping · attack simulation · detection tuning and false positives · Python automation · VirtualBox networking.
 
 ## Next steps
 
-- Active Directory lab: Kerberoasting detection (4769)
 - Shuffle SOAR: automatic blocking with VirusTotal enrichment
+- More Active Directory attacks: AS-REP roasting, DCSync
 - Written incident reports for each detection
 
 ## Credits and licences

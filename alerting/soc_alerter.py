@@ -99,6 +99,16 @@ RULES = [
                "| where unique_ports>=50",
         "key": ["_time", "host", "Source_Address"],
     },
+    {
+        "name": "Kerberoasting - RC4 service ticket requested",
+        "mitre": "T1558.003",
+        "severity": "high",
+        "spl": "search index=windows host=DC01 EventCode=4769 Ticket_Encryption_Type=0x17 earliest={lb} "
+               "| eval requested_by=mvindex(Account_Name,0) "
+               "| where NOT match(requested_by, \"\\$@\") AND Service_Name!=\"krbtgt\" AND NOT match(Service_Name, \"\\$$\") "
+               "| stats count AS rc4_tickets values(Client_Address) AS src BY requested_by Service_Name",
+        "key": ["requested_by", "Service_Name"],
+    },
 ]
 
 

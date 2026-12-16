@@ -1,6 +1,6 @@
 <form version="1.1" theme="dark">
   <label>SOC Lab - Detections (MITRE ATT&amp;CK)</label>
-  <description>Windows 10 victim (WIN10-VICTIM) monitored with Sysmon + Splunk Universal Forwarder. Each panel is one detection mapped to MITRE ATT&amp;CK.</description>
+  <description>Windows 10 victim (WIN10-VICTIM) and Active Directory domain controller (DC01, lab.local) monitored with Sysmon + Splunk Universal Forwarder. Each panel is one detection mapped to MITRE ATT&amp;CK.</description>
   <fieldset submitButton="false">
     <input type="time" token="tr">
       <label>Time range</label>
@@ -82,6 +82,20 @@
         <option name="useColors">1</option>
       </single>
     </panel>
+    <panel>
+      <title>T1558.003 Kerberoasting (RC4 tickets)</title>
+      <single>
+        <search>
+          <query>index=windows host=DC01 EventCode=4769 Ticket_Encryption_Type=0x17 | eval requested_by=mvindex(Account_Name,0) | where NOT match(requested_by, "\$$@") AND Service_Name!="krbtgt" AND NOT match(Service_Name, "\$$$$") | stats count</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
   </row>
 
   <row>
@@ -139,6 +153,19 @@
       <table>
         <search>
           <query>index=windows (EventCode=5152 OR EventCode=5157) Direction=Inbound | bin _time span=5m | stats count AS packets dc(Destination_Port) AS unique_ports values(Destination_Address) AS target BY _time, host, Source_Address | where unique_ports &gt;= 50 | sort - unique_ports</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>T1558.003 Kerberoasting: RC4 service tickets requested (4769) on DC01</title>
+      <table>
+        <search>
+          <query>index=windows host=DC01 EventCode=4769 Ticket_Encryption_Type=0x17 | eval requested_by=mvindex(Account_Name,0) | where NOT match(requested_by, "\$$@") AND Service_Name!="krbtgt" AND NOT match(Service_Name, "\$$$$") | stats count AS rc4_tickets min(_time) AS first_seen values(Client_Address) AS source BY requested_by, Service_Name | convert ctime(first_seen) | rename Service_Name AS target_service_account | sort - rc4_tickets</query>
           <earliest>$tr.earliest$</earliest>
           <latest>$tr.latest$</latest>
         </search>

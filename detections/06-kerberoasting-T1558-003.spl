@@ -1,0 +1,23 @@
+index=windows host=DC01 EventCode=4769 Ticket_Encryption_Type=0x17
+``` Kerberoasting (MITRE T1558.003 - Kerberoasting)
+
+   Event 4769 = "A Kerberos service ticket was requested". Any domain user
+   can request a service ticket (TGS) for any account that has an SPN. Part
+   of that ticket is encrypted with the service account's password, so an
+   attacker takes it offline and cracks the password.
+
+   The giveaway is the encryption type:
+     0x17 = RC4-HMAC  <- weak, old, crackable -> what attackers ask for
+     0x12 = AES-256   <- strong, the modern default -> normal traffic
+
+   So we alert on 4769 tickets that use RC4 (0x17). We then drop the noise:
+     - machine accounts (end in $) and krbtgt request tickets constantly
+     - Service_Name krbtgt is the normal ticket-granting service itself
+```
+| eval requested_by = mvindex(Account_Name, 0)
+| where NOT match(requested_by, "\$@") AND Service_Name!="krbtgt" AND NOT match(Service_Name, "\$$")
+| stats count min(_time) as firstTime values(Service_Name) as target_service
+        values(Client_Address) as src_ip by requested_by
+| eval firstTime = strftime(firstTime, "%Y-%m-%d %H:%M:%S")
+| rename requested_by as "Requested by", target_service as "Target service account",
+         src_ip as "Source", count as "RC4 tickets"

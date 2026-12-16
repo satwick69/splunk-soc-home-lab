@@ -15,3 +15,6 @@ alerting/alert_state.json
 alerting/*.log
 alerting/__pycache__/
 hyperv-change.log
+
+# lab automation account password
+tools/labauto.txt
